@@ -25,6 +25,8 @@ Do not substitute internal endpoints or authentication for the public contract.
    service, such as `SERVICE_PENDING_APPROVAL`, `DEPOSIT_IPN_URL_NOT_SET`,
    `BUY_IPN_URL_NOT_SET`, `buy_not_enabled` or `DEPOSIT_TEST_MODE_ON`. An empty list means
    the service is ready. Tell the human about each step only they can do in the panel.
+   The service page in the panel has a "Copy prompt for agent" button; if the human
+   pasted that prompt, it already contains the `service_uuid`.
 3. Keep the API token and service hash key on the backend. They are different secrets.
    If the token has an IP allowlist, requests from other IPs get HTTP 403 with
    `code: "IP_NOT_ALLOWED"` and `data.requestIp`. `GET /v1/services` also returns
@@ -292,6 +294,25 @@ Ignore stale transitions after reconciliation. Persist the event or durable work
 before acknowledging, then perform slow side effects asynchronously. Return a failure
 if durable acceptance fails so delivery can be retried.
 
+### Testing your IPN endpoint
+
+Once the human has saved an IPN URL in the panel, check your handler without a real
+transaction:
+
+```http
+POST /v1/services/{service_uuid}/test-ipn
+{"type":"deposit"}
+```
+
+Use `"type":"buy"` for the buy IPN URL. SkinsMoney sends a correctly signed test IPN at
+once and returns what your server answered: `delivered`, `httpStatus`, `responseBody`,
+`error` (for example no URL saved, or the URL is not reachable) and `expected`.
+`delivered` follows the real rules: HTTP 200 with the body `OK` for deposits, any 2xx
+for buys. Fix the handler and repeat until `delivered` is `true`. A deposit test IPN
+has `status: "test"` and `isTest: true`; a buy test IPN has `action: "test"`. Verify
+the signature and acknowledge them, but never credit or deliver anything. Limit:
+10 requests per minute.
+
 ## Wallet and currencies
 
 - `GET /v1/currencies` returns currency codes, rates, symbols, and update timestamps.
@@ -342,4 +363,6 @@ sanitized real payload or confirmation rather than inventing behavior.
 - [ ] Status `3` remains pending; `2` followed by `-13` or `-14` is handled.
 - [ ] Test deposits never credit production funds; redirects never establish payment.
 - [ ] IPN acknowledgements follow each flow's rules and happen after durable storage.
+- [ ] `POST /v1/services/{service_uuid}/test-ipn` returns `delivered: true` for every
+      IPN URL the integration uses.
 - [ ] GET pagination, validation errors, unavailable skins, and price changes are covered.
