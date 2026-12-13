@@ -18,11 +18,17 @@ Do not substitute internal endpoints or authentication for the public contract.
 ## Before implementing
 
 1. Identify the flow: hosted deposit, whitelabel deposit, purchase, or reconciliation.
-2. Obtain the service UUID, account API token, and the service's hash key from the panel.
-   Configure the deposit IPN URL and, for purchases, the separate "IPN URL (buy)".
-   Confirm that the service has the relevant deposit or buy permission.
+2. Ask the human for the account API token and the service's hash key from the panel.
+   Then call `GET /v1/services` with the token instead of asking for the service UUID.
+   It returns each service's `id` (pass it as `service_uuid`), whether deposits and buys
+   are enabled, whether each IPN URL is set, and `nextSteps`: what still blocks the
+   service, such as `SERVICE_PENDING_APPROVAL`, `DEPOSIT_IPN_URL_NOT_SET`,
+   `BUY_IPN_URL_NOT_SET`, `buy_not_enabled` or `DEPOSIT_TEST_MODE_ON`. An empty list means
+   the service is ready. Tell the human about each step only they can do in the panel.
 3. Keep the API token and service hash key on the backend. They are different secrets.
-   If the token has an IP allowlist, allow the backend's outbound IP.
+   If the token has an IP allowlist, requests from other IPs get HTTP 403 with
+   `code: "IP_NOT_ALLOWED"` and `data.requestIp`. `GET /v1/services` also returns
+   `requestIp`; ask the human to add that IP to the whitelist.
 4. Store the local order association before making a creation request. Save returned
    deposit/buy IDs before redirecting or presenting a trade offer.
 5. Implement authenticated, idempotent notifications and status reconciliation before
@@ -46,6 +52,12 @@ Paginated responses use `type: "pagination"`, a `data` array, and `pagination` w
 Errors use `success: false`, `type: "error"`, and `message`. Validation errors can
 return HTTP 422 with field errors under `data`, not necessarily `errors`.
 Check both the HTTP status and envelope. HTTP success does not mean a trade completed.
+
+Every error response also has `feedback_url`. If an endpoint or the documentation does
+not behave as described, send `POST /v1/feedback` with the API token and a JSON body:
+`category` (`docs_unclear`, `unexpected_error`, `missing_feature` or `other`), `message`,
+and optionally `endpoint`, `request_body`, `response_body` and `agent`. Remove trade URL
+tokens and other secrets from the bodies first. SkinsMoney reads every report.
 
 Keep SteamID64, asset IDs, and Steam offer IDs as strings. Do not pass them through
 JavaScript `Number`. Use decimal arithmetic for money; responses can contain decimal
@@ -296,7 +308,7 @@ the Bearer token to the trusted API origin, even when following returned links.
 ## Documentation caveats
 
 This guide was checked against the public OpenAPI and the SkinsMoney application
-source on 2026-09-14. Source inspection clarifies behavior, but does not prove that
+source on 2026-12-13. Source inspection clarifies behavior, but does not prove that
 the inspected revision is deployed. Recheck the live docs when integrating.
 
 - Buy creation lists both `itemId` and `itemName` as required in the generated schema;
@@ -319,6 +331,8 @@ sanitized real payload or confirmation rather than inventing behavior.
 
 - [ ] Token and service hash key stay on the backend; the configured service is owned
       by the account and allows the requested flow.
+- [ ] `GET /v1/services` returns the configured service with no `nextSteps` left for the
+      flows the integration uses.
 - [ ] Hosted deposits use returned URLs; whitelabel items retain their `i` prefix.
 - [ ] Purchases send one item selector, preserve the USD price ceiling, and reconcile
       uncertain creation before any retry.
