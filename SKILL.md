@@ -147,6 +147,8 @@ GET /v1/services/{service_uuid}/buys/for-sale
 Optional query filters: `filter[name]`, `filter[max_price]`.
 Read `data.items`, whose entries include `id`, `assetId`, `price`, and `name`.
 Use `id`, not `assetId`, when buying by ID. Availability and price can change.
+The full list is large, so send `Accept-Encoding: gzip`. Most HTTP clients do this by
+default, but Node's `undici.request` and Windows PowerShell 5.1 do not.
 
 ```http
 POST /v1/services/{service_uuid}/buys
