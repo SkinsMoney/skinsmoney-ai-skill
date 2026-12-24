@@ -9,6 +9,10 @@ The format is Markdown with standard Agent Skills frontmatter. It does not requi
 Amp, Claude, Codex, a particular model, an MCP server, or a language-specific SDK.
 An agent without skill discovery can read the file directly as integration context.
 
+## Try the flows without an account
+
+Clone [skinsmoney-examples](https://github.com/SkinsMoney/skinsmoney-examples) and run `bash test.sh python` from its root. The Python 3.10+ runner also supports `node`, `php` and `go`. It simulates a hosted deposit, skin delivery, declines and reversals, then checks signed IPNs locally. No real trade takes place. Deposit test mode on the live API does not cover purchases.
+
 ## Install
 
 Use the [skills.sh](https://skills.sh) CLI:

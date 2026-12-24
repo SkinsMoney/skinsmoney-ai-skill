@@ -1,6 +1,6 @@
 ---
 name: integrating-skinsmoney
-description: "Integrates partner applications with the SkinsMoney REST API for CS2 skin deposits, whitelabel trades, skin purchases, wallet queries, and IPN webhooks. Use when calling api.skinsmoney.gg, verifying SkinsMoney signatures, reconciling buy statuses or reversals, or debugging a SkinsMoney integration."
+description: "Integrates CS2 skin deposits, withdrawals and payouts with the SkinsMoney REST API. Use for offline purchase simulations, api.skinsmoney.gg requests, IPN signatures, wallet reconciliation and reversals."
 ---
 
 # Integrating SkinsMoney
@@ -15,10 +15,16 @@ Read the relevant operation in the official documentation before implementing it
 This guide covers the public partner API, not internal market bots or operator APIs.
 Do not substitute internal endpoints or authentication for the public contract.
 
-## Before implementing
+## Test offline first
+
+For a withdrawal or payout, use the purchase flow. In [skinsmoney-examples](https://github.com/SkinsMoney/skinsmoney-examples), run `bash test.sh python` or replace `python` with `node`, `php` or `go`. The runner needs Python 3.10+ and the selected runtime. It uses loopback fixtures and a temporary SQLite IPN inbox. No account, API keys or website are needed.
+
+Check the client output for delivery, invalid Trade URL, unavailable skin, decline and both reversal types. The collector must report 19 unique transitions and reject tampering. Keep fixture IDs and scenario selectors out of application code. Never run the scenario loop against production: deposit test mode does not simulate purchases.
+
+## Connect a live service
 
 1. Identify the flow: hosted deposit, whitelabel deposit, purchase, or reconciliation.
-2. Ask the human for the account API token and the service's hash key from the panel.
+2. Load the account API token and service hash key from server secrets (`SKINSMONEY_API_KEY` and `SKINSMONEY_SECRET_KEY` in `.env`). Ask the human to configure missing values locally, never to paste them into chat.
    Then call `GET /v1/services` with the token instead of asking for the service UUID.
    It returns each service's `id` (pass it as `service_uuid`), whether deposits and buys
    are enabled, whether each IPN URL is set, and `nextSteps`: what still blocks the
@@ -56,7 +62,7 @@ return HTTP 422 with field errors under `data`, not necessarily `errors`.
 Check both the HTTP status and envelope. HTTP success does not mean a trade completed.
 
 Every error response also has `feedback_url`. If an endpoint or the documentation does
-not behave as described, send `POST /v1/feedback` with the API token and a JSON body:
+not behave as described, ask before sending `POST /v1/feedback` with the API token and a JSON body:
 `category` (`docs_unclear`, `unexpected_error`, `missing_feature` or `other`), `message`,
 and optionally `endpoint`, `request_body`, `response_body` and `agent`. Remove trade URL
 tokens and other secrets from the bodies first. SkinsMoney reads every report.
