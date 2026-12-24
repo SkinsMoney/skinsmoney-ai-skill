@@ -13,6 +13,8 @@ An agent without skill discovery can read the file directly as integration conte
 
 Clone [skinsmoney-examples](https://github.com/SkinsMoney/skinsmoney-examples) and run `bash test.sh python` from its root. The Python 3.10+ runner also supports `node`, `php` and `go`. It simulates a hosted deposit, skin delivery, declines and reversals, then checks signed IPNs locally. No real trade takes place. Deposit test mode on the live API does not cover purchases.
 
+Try the [browser demo](https://skinsmoney.gg/en/demo) without an account. To exercise your own integration over HTTP, verify your email and open the [purchase sandbox](https://skinsmoney.gg/en/partner/sandbox). You get 100 virtual USD, test credentials and a private inbox for signed notifications. You don’t need a live website.
+
 ## Install
 
 Use the [skills.sh](https://skills.sh) CLI:

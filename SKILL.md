@@ -1,6 +1,6 @@
 ---
 name: integrating-skinsmoney
-description: "Integrates CS2 skin deposits, withdrawals and payouts with the SkinsMoney REST API. Use for offline purchase simulations, api.skinsmoney.gg requests, IPN signatures, wallet reconciliation and reversals."
+description: "Integrates CS2 skin deposits, withdrawals and payouts with the SkinsMoney REST API. Use for offline examples, sandbox purchases, api.skinsmoney.gg requests, IPN signatures, wallet reconciliation and reversals."
 ---
 
 # Integrating SkinsMoney
@@ -20,6 +20,19 @@ Do not substitute internal endpoints or authentication for the public contract.
 For a withdrawal or payout, use the purchase flow. In [skinsmoney-examples](https://github.com/SkinsMoney/skinsmoney-examples), run `bash test.sh python` or replace `python` with `node`, `php` or `go`. The runner needs Python 3.10+ and the selected runtime. It uses loopback fixtures and a temporary SQLite IPN inbox. No account, API keys or website are needed.
 
 Check the client output for delivery, invalid Trade URL, unavailable skin, decline and both reversal types. The collector must report 19 unique transitions and reject tampering. Keep fixture IDs and scenario selectors out of application code. Never run the scenario loop against production: deposit test mode does not simulate purchases.
+
+## Test the purchase API without a live service
+
+The [browser demo](https://skinsmoney.gg/en/demo) works without login. For HTTP tests, verify the account email and open [API sandbox](https://skinsmoney.gg/en/partner/sandbox). No website or service approval is needed. Store the seven-day token in `SKINSMONEY_SANDBOX_API_KEY` and the test IPN secret in `SKINSMONEY_SANDBOX_SECRET_KEY` on the server. Never print either value.
+
+1. Use **only** `https://sandbox-api.skinsmoney.gg` with the sandbox bearer token. Never fall back to the live host or live credentials. Get the test service ID from `GET /v1/services` and check `GET /v1/wallet/balance` (initially 100 virtual USD).
+2. Select a fixture from `GET /v1/services/{id}/buys/for-sale`. Send `POST /v1/services/{id}/buys` with its `itemId`, `maxPrice`, a fresh `custom` and exactly `https://steamcommunity.com/tradeoffer/new/?partner=0&token=EXAMPLE0` as `tradeUrl`. Never send real user data.
+3. Set `X-Sandbox-Scenario` on the POST: `success` (default), `invalid-trade-url`, `unavailable`, `decline`, `seller-reversal`, `buyer-reversal` or `manual`. In manual mode, `POST /v1/sandbox/buys/{buyId}/{action}` with `accept` or `decline`. Only an accepted offer can take `seller-reversal` or `buyer-reversal`.
+4. Check `GET /v1/services/{id}/buys/{buyId}`, the balance and `GET /v1/sandbox/ipns`. Verify each `data[].payload` with the test secret using the buy algorithm below. Declines and seller reversals restore the balance. Buyer reversals do not. Never apply sandbox events to a live ledger.
+
+The private inbox holds the latest 100 events. Optional push delivery requires a dedicated test endpoint. Publish the test service UUID as a TXT record at `_skinsmoney-sandbox.<endpoint-host>` and `PUT /v1/sandbox/ipn` with `{"url":"https://test.example.com/ipn"}`. Use `{"url":null}` to disable it. HTTP status 0 means no HTTP response. Delivery stops after three attempts.
+
+Limit: 120 requests per minute and 1,000 orders between resets. Ask before `POST /v1/sandbox/reset`: it clears all test purchases, notifications and callback settings for this account and restores 100 virtual USD.
 
 ## Connect a live service
 
